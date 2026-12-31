@@ -59,8 +59,16 @@ class MainActivity : Activity() {
             webChromeClient = WebChromeClient()
             setLayerType(View.LAYER_TYPE_HARDWARE, null)
 
-            // Puente JS <-> Nativo
             addJavascriptInterface(WebAppInterface(this@MainActivity), "AndroidPlayer")
+        }
+
+        // Puente nativo -> WebView para avisar fin de tema
+        PlayerService.webCallback = { js ->
+            runOnUiThread {
+                if (this::webView.isInitialized) {
+                    webView.evaluateJavascript(js, null)
+                }
+            }
         }
 
         root.addView(webView)
@@ -136,7 +144,6 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         super.onPause()
-        // NO pausamos la WebView para que el servicio siga en background
     }
 
     override fun onDestroy() {
