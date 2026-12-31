@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 
@@ -19,8 +20,6 @@ class PlayerService : Service() {
     companion object {
         const val ACTION_PLAY = "com.tonga.music.action.PLAY"
         const val ACTION_PAUSE = "com.tonga.music.action.PAUSE"
-        const val ACTION_NEXT = "com.tonga.music.action.NEXT"
-        const val ACTION_PREV = "com.tonga.music.action.PREV"
         const val ACTION_STOP = "com.tonga.music.action.STOP"
         const val EXTRA_URL = "extra_url"
         const val EXTRA_TITLE = "extra_title"
@@ -32,6 +31,7 @@ class PlayerService : Service() {
 
         var isRunning = false
         var player: ExoPlayer? = null
+        var webCallback: ((String) -> Unit)? = null
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -56,12 +56,6 @@ class PlayerService : Service() {
                 player?.pause()
                 updateNotification()
             }
-            ACTION_NEXT -> {
-                player?.seekToNext()
-            }
-            ACTION_PREV -> {
-                player?.seekToPrevious()
-            }
             ACTION_STOP -> {
                 stopSelf()
             }
@@ -78,6 +72,12 @@ class PlayerService : Service() {
                     }
                     override fun onPlaybackStateChanged(playbackState: Int) {
                         updateNotification()
+                        if (playbackState == Player.STATE_ENDED) {
+                            webCallback?.invoke("onNativeTrackEnded()")
+                        }
+                    }
+                    override fun onPlayerError(error: PlaybackException) {
+                        webCallback?.invoke("onNativeTrackError()")
                     }
                 })
             }
@@ -120,19 +120,14 @@ class PlayerService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0)
         )
 
-        val builder = NotificationCompat.Builder(this, CHANNEL_ID)
+        return NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle(title)
             .setContentText(artist)
             .setSmallIcon(R.drawable.tonga_icon)
             .setContentIntent(pi)
             .setOngoing(true)
-            .addAction(
-                0,
-                if (playing) "Pausa" else "Play",
-                playPausePi
-            )
-
-        return builder.build()
+            .addAction(0, if (playing) "Pausa" else "Play", playPausePi)
+            .build()
     }
 
     private fun updateNotification() {
@@ -153,5 +148,6 @@ class PlayerService : Service() {
         player?.release()
         player = null
         isRunning = false
+        webCallback = null
     }
 }
