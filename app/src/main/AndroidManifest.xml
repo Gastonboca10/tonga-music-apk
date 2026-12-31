@@ -11,6 +11,8 @@
 
     <application
         android:allowBackup="false"
+        android:icon="@drawable/tonga_icon"
+        android:roundIcon="@drawable/tonga_icon"
         android:label="TONGA MUSIC"
         android:theme="@android:style/Theme.Material.NoActionBar"
         android:usesCleartextTraffic="true"
