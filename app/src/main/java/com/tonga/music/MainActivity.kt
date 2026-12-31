@@ -62,7 +62,6 @@ class MainActivity : Activity() {
             addJavascriptInterface(WebAppInterface(this@MainActivity), "AndroidPlayer")
         }
 
-        // Puente nativo -> WebView para avisar fin de tema
         PlayerService.webCallback = { js ->
             runOnUiThread {
                 if (this::webView.isInitialized) {
@@ -84,13 +83,26 @@ class MainActivity : Activity() {
     inner class WebAppInterface(private val activity: Activity) {
 
         @JavascriptInterface
+        fun setQueue(queueJson: String, index: Int) {
+            val intent = Intent(activity, PlayerService::class.java).apply {
+                action = PlayerService.ACTION_SET_QUEUE
+                putExtra(PlayerService.EXTRA_QUEUE, queueJson)
+                putExtra(PlayerService.EXTRA_INDEX, index)
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                activity.startForegroundService(intent)
+            } else {
+                activity.startService(intent)
+            }
+        }
+
+        @JavascriptInterface
         fun play(url: String, title: String, artist: String, thumb: String) {
             val intent = Intent(activity, PlayerService::class.java).apply {
                 action = PlayerService.ACTION_PLAY
                 putExtra(PlayerService.EXTRA_URL, url)
                 putExtra(PlayerService.EXTRA_TITLE, title)
                 putExtra(PlayerService.EXTRA_ARTIST, artist)
-                putExtra(PlayerService.EXTRA_THUMB, thumb)
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 activity.startForegroundService(intent)
@@ -103,6 +115,22 @@ class MainActivity : Activity() {
         fun pause() {
             val intent = Intent(activity, PlayerService::class.java).apply {
                 action = PlayerService.ACTION_PAUSE
+            }
+            activity.startService(intent)
+        }
+
+        @JavascriptInterface
+        fun next() {
+            val intent = Intent(activity, PlayerService::class.java).apply {
+                action = PlayerService.ACTION_NEXT
+            }
+            activity.startService(intent)
+        }
+
+        @JavascriptInterface
+        fun prev() {
+            val intent = Intent(activity, PlayerService::class.java).apply {
+                action = PlayerService.ACTION_PREV
             }
             activity.startService(intent)
         }
