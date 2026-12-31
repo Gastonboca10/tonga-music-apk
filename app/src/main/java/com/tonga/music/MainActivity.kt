@@ -1,6 +1,7 @@
 package com.tonga.music
 
 import android.app.Activity
+import android.content.Intent
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
@@ -8,6 +9,7 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
 import android.webkit.CookieManager
+import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebSettings
 import android.webkit.WebView
@@ -56,6 +58,9 @@ class MainActivity : Activity() {
             webViewClient = WebViewClient()
             webChromeClient = WebChromeClient()
             setLayerType(View.LAYER_TYPE_HARDWARE, null)
+
+            // Puente JS <-> Nativo
+            addJavascriptInterface(WebAppInterface(this@MainActivity), "AndroidPlayer")
         }
 
         root.addView(webView)
@@ -66,6 +71,44 @@ class MainActivity : Activity() {
         } else {
             webView.restoreState(savedInstanceState)
         }
+    }
+
+    inner class WebAppInterface(private val activity: Activity) {
+
+        @JavascriptInterface
+        fun play(url: String, title: String, artist: String, thumb: String) {
+            val intent = Intent(activity, PlayerService::class.java).apply {
+                action = PlayerService.ACTION_PLAY
+                putExtra(PlayerService.EXTRA_URL, url)
+                putExtra(PlayerService.EXTRA_TITLE, title)
+                putExtra(PlayerService.EXTRA_ARTIST, artist)
+                putExtra(PlayerService.EXTRA_THUMB, thumb)
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                activity.startForegroundService(intent)
+            } else {
+                activity.startService(intent)
+            }
+        }
+
+        @JavascriptInterface
+        fun pause() {
+            val intent = Intent(activity, PlayerService::class.java).apply {
+                action = PlayerService.ACTION_PAUSE
+            }
+            activity.startService(intent)
+        }
+
+        @JavascriptInterface
+        fun stop() {
+            val intent = Intent(activity, PlayerService::class.java).apply {
+                action = PlayerService.ACTION_STOP
+            }
+            activity.startService(intent)
+        }
+
+        @JavascriptInterface
+        fun isRunning(): Boolean = PlayerService.isRunning
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -91,9 +134,9 @@ class MainActivity : Activity() {
         }
     }
 
-    // Importante: NO pausamos la WebView en onPause para que el audio siga en background
     override fun onPause() {
         super.onPause()
+        // NO pausamos la WebView para que el servicio siga en background
     }
 
     override fun onDestroy() {
@@ -103,7 +146,6 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
 
-    // Soporte para control remoto en TV Box / Android TV
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.action == KeyEvent.ACTION_DOWN) {
             when (event.keyCode) {
